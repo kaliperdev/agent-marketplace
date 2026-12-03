@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "site",
+  "version": "1.0.0",
+  "kind": "mcp",
+  "service": {
+    "image": "kaliper/agent-site:1.0.0",
+    "port": 8080,
+    "timeout_seconds": 90,
+    "memory_mb": 256
+  },
+  "needs_router": "0.4.0",
+  "publisher": "Kaliper",
+  "display": {
+    "name": "Website reader",
+    "summary": "Reads the pages of your own website: the page list, each page's title, description, headings and length, and whether its links work. It reads only the sites you list.",
+    "categories": [
+      "SEO",
+      "Web"
+    ],
+    "logo": {
+      "letter": "W",
+      "color": "#0f766e"
+    },
+    "examples": [
+      "Which pages of rytangle.com have no meta description?",
+      "Are there broken links on the pricing page?",
+      "List the pages on rytangle.com"
+    ]
+  },
+  "connection": {
+    "method": "form",
+    "fields": [
+      {
+        "key": "SITE_URLS",
+        "label": "Website addresses",
+        "type": "text",
+        "required": true,
+        "placeholder": "rytangle.com",
+        "help": "The website addresses this agent may read, separated by commas. It reads nothing outside them, and it only reads pages the public can already open."
+      }
+    ]
+  },
+  "router": {
+    "source": "site",
+    "source_config": {},
+    "agent": {
+      "name": "site",
+      "source": "site",
+      "tools": [
+        "list_site_pages",
+        "read_site_page",
+        "check_page_links"
+      ],
+      "description": "Reads the pages of the company's own public website: the list of pages, one page's title, meta description, headings and word count, and whether the links on a page work. Use it for questions about what a page says, whether titles and descriptions are missing, which pages are thin, and broken links. It reads only the configured website, never other sites, and it has no search or traffic data.",
+      "owns": "You own the public pages of the configured website. Quote the page address for every finding, and report only what you actually read. A page that comes back with no readable text may be drawn by a browser script: say it could not be checked, and never report it as having a missing title. You have no search traffic data and you cannot read other websites: say so rather than guessing."
+    },
+    "tool_descriptions": {
+      "list_site_pages": "List the pages of the website, from its sitemap (or, if it has none, from the links on its home page). Call with no site to use the configured website. Returns page addresses to pass to read_site_page.",
+      "read_site_page": "Read one page of the website by its full address: its title, meta description, headings, how many words of text it has, and how many links go to this site and elsewhere. A missing title or description is reported as MISSING. Only pages on the configured website can be read.",
+      "check_page_links": "Check the links on one page of the website: each link to this site is requested (up to 25) and its status reported, broken ones first. Links to other websites are listed but never requested."
+    }
+  }
+}

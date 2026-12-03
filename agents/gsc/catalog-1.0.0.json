@@ -37,7 +37,7 @@
         "type": "file",
         "required": true,
         "accept": ".json",
-        "help": "The JSON key file of a Google service account (the one Google Drive uses works too). Its Google Cloud project needs the Google Search Console API turned on. Then add the service account's email address as a user on your site in Search Console (Settings, Users and permissions): a key that is not a user there is refused."
+        "help": "The JSON key file you download in step 4 of the guide below. The one Google Drive uses works too, once its project has the Search Console API on."
       },
       {
         "key": "GSC_SITE",
@@ -45,9 +45,113 @@
         "type": "text",
         "required": true,
         "placeholder": "sc-domain:rytangle.com",
-        "help": "The property exactly as Search Console names it: sc-domain:yourdomain.com for a whole domain, or the full address such as https://yourdomain.com/ for a single address."
+        "help": "The property exactly as Search Console names it (step 7 of the guide): sc-domain:yourdomain.com for a whole domain, or the full address such as https://yourdomain.com/ for a single address."
       }
-    ]
+    ],
+    "guide": {
+      "title": "Set up a Google service account for Search Console",
+      "summary": "Rytangle reads Search Console as a service account: a separate Google identity with a read-only key. You will turn on the Search Console API, create the account, download its key, and add it as a user on your site in Search Console.",
+      "time": "About 10 minutes",
+      "needs": [
+        "A Google account that can create projects in Google Cloud. A personal Gmail account works too.",
+        "Owner access to your site's property in Search Console, to add a user to it."
+      ],
+      "access": "Read-only. The key can only read search performance, sitemaps and index status of the one property you name, and cannot submit, remove or change anything. The key is stored encrypted on this server.",
+      "steps": [
+        {
+          "title": "Choose a Google Cloud project",
+          "text": "Open Google Cloud and pick the project that will own the service account, or create one just for Rytangle. If you already set up Google Drive for Rytangle, you can use that project and its service account, and skip to step 5.",
+          "link": {
+            "label": "Create a project",
+            "url": "https://console.cloud.google.com/projectcreate"
+          },
+          "tip": "No billing account is needed."
+        },
+        {
+          "title": "Turn on the Google Search Console API",
+          "text": "With your project selected, open the Google Search Console API and click **Enable**. Rytangle uses it to read your site's search performance, sitemaps and index status.",
+          "link": {
+            "label": "Open the Search Console API",
+            "url": "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com"
+          },
+          "copy": [
+            "searchconsole.googleapis.com"
+          ]
+        },
+        {
+          "title": "Create the service account",
+          "text": "Go to **Service accounts** and click **Create service account**. Give it a name you will recognise, like `rytangle-reader`, then click **Create and close**. Skip the optional permissions: what it can read is decided in Search Console, not by roles in Google Cloud.",
+          "path": [
+            "IAM and admin",
+            "Service accounts",
+            "Create service account"
+          ],
+          "link": {
+            "label": "Create a service account",
+            "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create"
+          }
+        },
+        {
+          "title": "Download its JSON key",
+          "text": "Click the new service account in the list and open its **Keys** tab. Choose **Add key**, then **Create new key**, pick **JSON** and click **Create**. A `.json` file downloads to your computer.",
+          "path": [
+            "Keys",
+            "Add key",
+            "Create new key",
+            "JSON"
+          ],
+          "tip": "Google shows a key once. Keep the file private until you have uploaded it below, then delete your copy."
+        },
+        {
+          "title": "Copy the service account's email",
+          "text": "Open the account's **Details** tab and copy its **Email**. It ends in `.iam.gserviceaccount.com`, and it is also the `client_email` inside the key file."
+        },
+        {
+          "title": "Add it as a user on your site",
+          "text": "In Search Console, pick your site's property, open **Settings**, then **Users and permissions**, and click **Add user**. Paste the email, choose **Full** and click **Add**.",
+          "path": [
+            "Settings",
+            "Users and permissions",
+            "Add user"
+          ],
+          "link": {
+            "label": "Open Search Console",
+            "url": "https://search.google.com/search-console"
+          },
+          "tip": "Choose **Full**, not **Restricted**: a restricted user cannot read a page's index status. The key itself is read-only, so it still cannot change anything."
+        },
+        {
+          "title": "Fill in the form and test",
+          "text": "Upload the key in **Service account key**. In **Search Console property**, type the property as Search Console names it: `sc-domain:` and your domain for a domain property, or the full address with its trailing slash for an address property. Then click **Test connection** and **Save and turn on**.",
+          "copy": [
+            "sc-domain:"
+          ]
+        }
+      ],
+      "trouble": [
+        {
+          "problem": "\u201cUser does not have sufficient permission for site\u201d",
+          "fix": "The service account is not a user on that property, or the property is typed differently from how Search Console names it. Check the email under **Users and permissions** (step 6), and check `sc-domain:` against an address property."
+        },
+        {
+          "problem": "\u201cGoogle Search Console API has not been used in project\u2026 or it is disabled\u201d",
+          "fix": "Turn the API on in the same project the service account belongs to (step 2). If you just did, wait a few minutes and test again."
+        },
+        {
+          "problem": "\u201cService account key creation is disabled\u201d",
+          "fix": "Your Google Cloud organization blocks keys with the `iam.disableServiceAccountKeyCreation` policy. Ask an Organization Policy Administrator to allow key creation for this one project."
+        },
+        {
+          "problem": "The test passes but there are no clicks or pages",
+          "fix": "Search Console holds data only from the day the property was verified, and a new or small site may have few searches yet. Open the property's **Performance** report in Search Console to compare."
+        }
+      ],
+      "source": {
+        "label": "Search Console Help: users and permissions",
+        "url": "https://support.google.com/webmasters/answer/7687615"
+      },
+      "checked": "2026-12-03"
+    }
   },
   "router": {
     "source": "gsc",

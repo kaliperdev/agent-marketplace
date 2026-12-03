@@ -67,7 +67,7 @@ class IndexStatus:
     last_crawled: str
 
 
-def _reason(response: httpx.Response, site: str) -> str:
+def refusal_message(response: httpx.Response, site: str) -> str:
     try:
         said = str(response.json()["error"]["message"])
     except (ValueError, KeyError, TypeError):
@@ -88,7 +88,7 @@ class SearchConsole:
         response = self._client.request(method, f"{API}{path}", json=body,
                                         headers={"authorization": f"Bearer {self._token()}"})
         if response.status_code >= 400:
-            raise SearchConsoleError(_reason(response, self.site))
+            raise SearchConsoleError(refusal_message(response, self.site))
         return response.json()
 
     def _site_path(self) -> str:

@@ -1,0 +1,176 @@
+{
+  "format": 1,
+  "id": "gsc",
+  "version": "1.0.0",
+  "kind": "mcp",
+  "service": {
+    "image": "kaliper/agent-gsc:1.0.0",
+    "port": 8080,
+    "timeout_seconds": 60,
+    "memory_mb": 256
+  },
+  "needs_router": "0.4.0",
+  "publisher": "Kaliper",
+  "display": {
+    "name": "Google Search Console",
+    "summary": "Reads how your own website performs in Google search: clicks, impressions, ranking positions, the searches and pages that bring people in, sitemaps, and whether a page is indexed.",
+    "categories": [
+      "SEO",
+      "Analytics"
+    ],
+    "logo": {
+      "letter": "S",
+      "color": "#4285f4"
+    },
+    "examples": [
+      "How did rytangle.com do in Google search last month?",
+      "Which searches bring people to the pricing page?",
+      "Is the pricing page indexed by Google?"
+    ]
+  },
+  "connection": {
+    "method": "form",
+    "fields": [
+      {
+        "key": "GOOGLE_SA_JSON",
+        "label": "Service account key",
+        "type": "file",
+        "required": true,
+        "accept": ".json",
+        "help": "The JSON key file you download in step 4 of the guide below. The one Google Drive uses works too, once its project has the Search Console API on."
+      },
+      {
+        "key": "GSC_SITE",
+        "label": "Search Console property",
+        "type": "text",
+        "required": true,
+        "placeholder": "sc-domain:rytangle.com",
+        "help": "The property exactly as Search Console names it (step 7 of the guide): sc-domain:yourdomain.com for a whole domain, or the full address such as https://yourdomain.com/ for a single address."
+      }
+    ],
+    "guide": {
+      "title": "Set up a Google service account for Search Console",
+      "summary": "Rytangle reads Search Console as a service account: a separate Google identity with a read-only key. You will turn on the Search Console API, create the account, download its key, and add it as a user on your site in Search Console.",
+      "time": "About 10 minutes",
+      "needs": [
+        "A Google account that can create projects in Google Cloud. A personal Gmail account works too.",
+        "Owner access to your site's property in Search Console, to add a user to it."
+      ],
+      "access": "Read-only. The key can only read search performance, sitemaps and index status of the one property you name, and cannot submit, remove or change anything. The key is stored encrypted on this server.",
+      "steps": [
+        {
+          "title": "Choose a Google Cloud project",
+          "text": "Open Google Cloud and pick the project that will own the service account, or create one just for Rytangle. If you already set up Google Drive for Rytangle, you can use that project and its service account, and skip to step 5.",
+          "link": {
+            "label": "Create a project",
+            "url": "https://console.cloud.google.com/projectcreate"
+          },
+          "tip": "No billing account is needed."
+        },
+        {
+          "title": "Turn on the Google Search Console API",
+          "text": "With your project selected, open the Google Search Console API and click **Enable**. Rytangle uses it to read your site's search performance, sitemaps and index status.",
+          "link": {
+            "label": "Open the Search Console API",
+            "url": "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com"
+          },
+          "copy": [
+            "searchconsole.googleapis.com"
+          ]
+        },
+        {
+          "title": "Create the service account",
+          "text": "Go to **Service accounts** and click **Create service account**. Give it a name you will recognise, like `rytangle-reader`, then click **Create and close**. Skip the optional permissions: what it can read is decided in Search Console, not by roles in Google Cloud.",
+          "path": [
+            "IAM and admin",
+            "Service accounts",
+            "Create service account"
+          ],
+          "link": {
+            "label": "Create a service account",
+            "url": "https://console.cloud.google.com/iam-admin/serviceaccounts/create"
+          }
+        },
+        {
+          "title": "Download its JSON key",
+          "text": "Click the new service account in the list and open its **Keys** tab. Choose **Add key**, then **Create new key**, pick **JSON** and click **Create**. A `.json` file downloads to your computer.",
+          "path": [
+            "Keys",
+            "Add key",
+            "Create new key",
+            "JSON"
+          ],
+          "tip": "Google shows a key once. Keep the file private until you have uploaded it below, then delete your copy."
+        },
+        {
+          "title": "Copy the service account's email",
+          "text": "Open the account's **Details** tab and copy its **Email**. It ends in `.iam.gserviceaccount.com`, and it is also the `client_email` inside the key file."
+        },
+        {
+          "title": "Add it as a user on your site",
+          "text": "In Search Console, pick your site's property, open **Settings**, then **Users and permissions**, and click **Add user**. Paste the email, choose **Full** and click **Add**.",
+          "path": [
+            "Settings",
+            "Users and permissions",
+            "Add user"
+          ],
+          "link": {
+            "label": "Open Search Console",
+            "url": "https://search.google.com/search-console"
+          },
+          "tip": "Choose **Full**, not **Restricted**: a restricted user cannot read a page's index status. The key itself is read-only, so it still cannot change anything."
+        },
+        {
+          "title": "Fill in the form and test",
+          "text": "Upload the key in **Service account key**. In **Search Console property**, type the property as Search Console names it: `sc-domain:` and your domain for a domain property, or the full address with its trailing slash for an address property. Then click **Test connection** and **Save and turn on**.",
+          "copy": [
+            "sc-domain:"
+          ]
+        }
+      ],
+      "trouble": [
+        {
+          "problem": "“User does not have sufficient permission for site”",
+          "fix": "The service account is not a user on that property, or the property is typed differently from how Search Console names it. Check the email under **Users and permissions** (step 6), and check `sc-domain:` against an address property."
+        },
+        {
+          "problem": "“Google Search Console API has not been used in project… or it is disabled”",
+          "fix": "Turn the API on in the same project the service account belongs to (step 2). If you just did, wait a few minutes and test again."
+        },
+        {
+          "problem": "“Service account key creation is disabled”",
+          "fix": "Your Google Cloud organization blocks keys with the `iam.disableServiceAccountKeyCreation` policy. Ask an Organization Policy Administrator to allow key creation for this one project."
+        },
+        {
+          "problem": "The test passes but there are no clicks or pages",
+          "fix": "Search Console holds data only from the day the property was verified, and a new or small site may have few searches yet. Open the property's **Performance** report in Search Console to compare."
+        }
+      ],
+      "source": {
+        "label": "Search Console Help: users and permissions",
+        "url": "https://support.google.com/webmasters/answer/7687615"
+      },
+      "checked": "2026-12-03"
+    }
+  },
+  "router": {
+    "source": "gsc",
+    "source_config": {},
+    "agent": {
+      "name": "gsc",
+      "source": "gsc",
+      "tools": [
+        "search_performance",
+        "list_sitemaps",
+        "check_page_indexed"
+      ],
+      "description": "Reads how the company's own website performs in Google search, from Google Search Console: clicks, impressions, average position, which searches and which pages bring people in, the submitted sitemaps, and whether Google has indexed a given page. Use it for questions about search traffic, rankings, the keywords people find the site with, and indexing. It covers this one site only, and never competitors.",
+      "owns": "You own the Google Search Console data for one website. Always state the dates a figure covers. Search Console data arrives 2 to 3 days late, so never ask for the last 3 days and never describe them as no traffic. When there are only a few clicks, say the numbers are small instead of reading a trend into them. You have no competitor data and you cannot read the website's own pages: say so rather than guessing."
+    },
+    "tool_descriptions": {
+      "search_performance": "How the company website performed in Google search over a date range: total clicks and impressions, then the top rows grouped by `by`: \"query\" (what people searched for), \"page\" (which page they landed on) or \"date\" (day by day). Dates are YYYY-MM-DD. Search Console data arrives 2 to 3 days late, so end the range at least 3 days before today; 28 days is a good default window. Returns at most `limit` rows (up to 100).",
+      "list_sitemaps": "List the sitemaps submitted to Search Console for this site, with when Google last read each one and how many errors and warnings it found.",
+      "check_page_indexed": "Ask Google whether one page of this site is in its index, by the page's full address (https://...). Says whether it passed, Google's coverage state (for example \"Submitted and indexed\") and when Google last crawled it. A page Google has not indexed will not appear in search."
+    }
+  }
+}

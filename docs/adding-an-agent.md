@@ -24,6 +24,13 @@ and calls `agent_kit.mcp_server.serve(...)`; the Dockerfile builds from
 - **An empty search:** return `agent_kit.rows.nothing_found(what, where)`. The
   router listens for those words to say what was searched and to look once more.
 - **/health** answers 503 until every login it needs is set (`agent_kit.settings.missing`).
+- **POST /check** says whether the vendor takes the login, for the admin page's
+  Test and Save. Write `check_login(values, client=None) -> dict` in `server.py`:
+  ONE cheap request to the vendor, answered with `agent_kit.login.result(...)` or
+  `agent_kit.login.from_status(...)`, and pass `check=check_login` to `serve`. Only
+  a refusal the vendor makes plain is `refused` (Save then turns the agent off);
+  a timeout, a rate limit, a 5xx or an unexpected reply is `unreachable`. A
+  `remote` agent answers the same route itself (see `agents/textql`).
 
 ## 3. Write its entry: `agents/<id>/catalog-<version>.json`
 
@@ -42,6 +49,7 @@ Start from an existing entry. What the platform reads from it:
 | `router.agent.first_for` | the questions to ask it first, e.g. "meetings and what was said in them" |
 | `router.tool_descriptions` | what the model reads about each tool |
 | `connection.fields` | the form: `text`, `email`, `password`, `select`, `file` (with `accept`, e.g. `.json,.pem`) |
+| `connection.guide` | the steps to get what the form asks for: required for a key, token or file ([connection-guides.md](connection-guides.md)) |
 | `display.logo.image` | `logos/<name>.svg`, or the logo itself as `data:image/svg+xml;base64,…` (at most 64 KB) |
 
 A `{setting}` in the description, `owns` or a tool description is filled from
@@ -121,9 +129,27 @@ or, where the vendor needs the client's own app (Asana, Google):
   when a server updates to it, and its old sign-in is forgotten: the person signs
   in (or saves the form) again. Keep these the same unless the change needs it.
 
-## 4. Publish
+## 4. Open a pull request, merge, and it is live
 
-    agents/publish-image.sh <id> <version>      # the package, for both chips
-    deploy/publish-to-hosted.sh agents/<id>/catalog-<version>.json
+1. **On a branch of this repo**, add `agents/<id>/catalog-<version>.json` (and,
+   for a form that asks for a key, token or file, its guide and screenshots in
+   `agents/<id>/guide/`: [connection-guides.md](connection-guides.md)).
+2. **Check it locally**: `uv run pytest tests -q`. These are the checks CI runs.
+3. **Open a pull request.** CI's `test` check validates the entry, its guide and
+   every screenshot. Fill in the template's checklist.
+4. **Merge it yourself** once `test` is green. A pull request that touches only
+   `agents/` and `published/` needs no approval; anything else (the catalog's
+   code, tests, CI, docs) needs @kaliperdev's (`.github/CODEOWNERS`).
+5. **The merge publishes it** (`.github/workflows/publish.yml`): the new version
+   reaches the hosted catalog with its screenshots, and its record is committed
+   under `published/`. Every server's catalog page shows it within a minute.
+   Watch the run under Actions; a red run means it was not published, and says why.
 
-Published versions are locked: change anything, raise the version.
+An agent we wrote also needs its package uploaded before its entry is merged:
+`agents/publish-image.sh <id> <version>` (for both chips).
+
+Published versions are locked: to change anything, add the next version and
+merge that. A mistake is fixed the same way, never by editing what was published.
+
+By hand, from a laptop (the merge does this for you):
+`deploy/publish-to-hosted.sh agents/<id>/catalog-<version>.json`.

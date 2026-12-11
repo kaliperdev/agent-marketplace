@@ -149,5 +149,5 @@ def test_a_damaged_cache_entry_is_read_past_not_reported(tmp_path):
     fake = FakeGoogle()
     fake.add("t1", "deed.txt", "text/plain", content=b"Registered office in Girgaon")
     files = reader(fake, tmp_path)
-    DiskCache(tmp_path / "gdrive").put("gdrive:t1#2026-10-01T10:00:00.000Z", '{"text": "Regist')
+    DiskCache(tmp_path / "gdrive").put("gdrive-ocr-v1:t1#2026-10-01T10:00:00.000Z", '{"text": "Regist')
     assert files.read("t1").text == "Registered office in Girgaon"

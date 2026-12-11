@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import urllib.request
 import zipfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from agent_kit.cache import DiskCache
 from gdrive_agent.document_text import Extracted, UnreadableDocument, extract
@@ -63,13 +65,13 @@ class FileReader:
         got = self._extracted(item, kind)
         return FileText(
             name=item.name, link=item.link, kind=kind.label,
-            text=got.text[: self.max_chars], truncated=len(got.text) > self.max_chars,
+            text=got.text[: self.max_chars], truncated=got.unread_pages or len(got.text) > self.max_chars,
             columns=got.columns, rows=got.rows, more_tables=got.more_tables,
         )
 
     def _extracted(self, item: DriveItem, kind: Kind) -> Extracted:
         # Keyed by revision: DiskCache never expires, so an edited file must miss.
-        key = f"gdrive:{item.id}#{item.modified}"
+        key = f"gdrive-ocr-v1:{item.id}#{item.modified}"
         # Before the cache: an owner can turn downloading off without editing the
         # file, and a cached copy must not outlive that choice.
         if not item.can_download:
@@ -77,7 +79,8 @@ class FileReader:
                 f"{item.name} ({kind.label}): its owner turned off downloading and copying for the people "
                 "it is shared with, so its contents cannot be read here"
             )
-        cached = self.cache.get(key)
+        needs_ocr = item.mime_type in ("image/png", "image/jpeg", "application/pdf")
+        cached = None if needs_ocr else self.cache.get(key)
         if cached is not None:
             # DiskCache writes in place: a read overlapping a write, or a container
             # killed mid-write, leaves half an entry. Read past it, as a miss.
@@ -96,11 +99,33 @@ class FileReader:
             data, filename = self.index.download(item.id, self.max_bytes), item.name
         self._refuse_if_it_unpacks_too_large(item, kind, data)
         try:
-            got = extract(data, filename)
+            if needs_ocr:
+                got = self._read_with_ocr(data, item.mime_type, filename)
+            else:
+                got = extract(data, filename)
         except UnreadableDocument as error:
             raise Unreadable(str(error)) from None
-        self.cache.put(key, json.dumps(asdict(got)))
+        if not needs_ocr and not got.unread_pages:
+            self.cache.put(key, json.dumps(asdict(got)))
         return got
+
+    def _read_with_ocr(self, data: bytes, mime: str, filename: str) -> Extracted:
+        url = os.environ.get("GOVERNANCE_OCR_URL", "http://governance-ocr:8110/extract")
+        request = urllib.request.Request(url, data=data, headers={"Content-Type": mime})
+        try:
+            with urllib.request.urlopen(request, timeout=75) as response:
+                result = json.load(response)
+        except (OSError, ValueError) as error:
+            if mime == "application/pdf":
+                native = extract(data, filename)
+                return replace(native, text="OCR unavailable. Selectable text only.\n" + native.text, unread_pages=True)
+            raise Unreadable("the text recognition service is unavailable") from error
+        if result["status"] == "unread":
+            raise Unreadable("text recognition could not read the contents")
+        pages = result["pages"]
+        coverage = f"Read {len(result['read_pages'])} of {pages} pages."
+        return Extracted(coverage + "\n" + result["text"], "document",
+                         unread_pages=result["status"] == "partial")
 
     def _refuse_if_it_unpacks_too_large(self, item: DriveItem, kind: Kind, data: bytes) -> None:
         if not data.startswith(b"PK"):

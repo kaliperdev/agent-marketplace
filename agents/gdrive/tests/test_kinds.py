@@ -11,6 +11,8 @@ from gdrive_agent.kinds import DOC, DOCX, PPTX, SHEET, SLIDES, XLSX, kind_of
     (DOCX, "Word file", "download"),
     (XLSX, "Excel file", "download"),
     ("text/csv", "CSV file", "download"),
+    ("image/png", "image", "download"),
+    ("image/jpeg", "image", "download"),
     # Unknown types are downloaded and the reader decides, refusing by name.
     ("application/octet-stream", "file", "download"),
 ])
@@ -30,7 +32,7 @@ def test_googles_own_files_are_converted_to_office_formats():
     ("application/vnd.google-apps.form", "Google Form"),
     ("application/vnd.google-apps.drawing", "Google Drawing"),
     ("application/vnd.google-apps.vid", "Google vid file"),
-    ("image/png", "image"),
+    ("image/gif", "image"),
     ("video/mp4", "video"),
     ("audio/mpeg", "audio"),
     ("application/zip", "archive"),

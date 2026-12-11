@@ -93,6 +93,7 @@ class Extracted:
     single row, and a second sheet is not shown however short the file is.
     """
     more_tables: bool = False
+    unread_pages: bool = False
 
 
 def extension_of(filename: str) -> str:
@@ -401,7 +402,7 @@ def _pdf(data: bytes) -> Extracted:
         for number, text in enumerate(pages, start=1)
         if text
     )
-    return Extracted(body, "pdf")
+    return Extracted(body, "pdf", unread_pages=not all(pages))
 
 
 # ── markup and plain text ────────────────────────────────────────────────────

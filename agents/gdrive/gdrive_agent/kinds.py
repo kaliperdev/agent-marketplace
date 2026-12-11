@@ -75,6 +75,8 @@ ARCHIVES = {
 
 
 def kind_of(mime: str) -> Kind:
+    if mime in ("image/png", "image/jpeg"):
+        return Kind("image", "download")
     if mime in GOOGLE:
         return GOOGLE[mime]
     if mime.startswith("application/vnd.google-apps."):

@@ -82,16 +82,17 @@ def make_drive_tools(index: DriveIndex, reader: FileReader) -> list[BaseTool]:
     @tool(response_format="content_and_artifact")
     def read_drive_file(file_id: str) -> tuple:
         """Read the TEXT INSIDE one file, by the id shown by search_drive or
-        browse_drive. Readable: Google Docs, Sheets and Slides; PDFs with
-        selectable text; Word, Excel and PowerPoint; OpenDocument; CSV and plain
-        text. A spreadsheet comes back one row per line with cells tab-separated,
-        every sheet in turn.
+        browse_drive. Readable: Google Docs, Sheets and Slides; PDFs, scanned or
+        with selectable text; PNG and JPEG pictures (read with text recognition);
+        Word, Excel and PowerPoint; OpenDocument; CSV and plain text. A
+        spreadsheet comes back one row per line with cells tab-separated, every
+        sheet in turn.
 
-        Not readable, and each says why rather than coming back empty: scanned
-        PDFs, images, video, audio, forms, archives, old .doc/.xls/.ppt files, very
-        large files, and files whose owner turned off downloading. When a file
-        cannot be read, say it exists and its contents are not readable -- never
-        guess them from its name."""
+        Not readable, and each says why rather than coming back empty: other
+        picture formats, video, audio, forms, archives, old .doc/.xls/.ppt files,
+        very large files, and files whose owner turned off downloading. When a
+        file cannot be read, say it exists and its contents are not readable --
+        never guess them from its name."""
         try:
             got = reader.read(file_id)
         except Unreadable as error:

@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "id": "postgres-reader",
+  "version": "1.0.0",
+  "kind": "mcp",
+  "service": {
+    "image": "kaliper/agent-postgres-reader:1.0.0",
+    "port": 8080,
+    "timeout_seconds": 60,
+    "memory_mb": 256
+  },
+  "needs_router": "0.8.0",
+  "publisher": "Kaliper",
+  "display": {
+    "name": "PostgreSQL reader",
+    "summary": "Reads a PostgreSQL database with a user that can only read, so the PII scanner can find where personal data is kept in it. A user that can write is refused.",
+    "categories": [
+      "Database"
+    ],
+    "logo": {
+      "letter": "PG",
+      "color": "#336791"
+    },
+    "examples": []
+  },
+  "connection": {
+    "method": "form",
+    "fields": [
+      {
+        "key": "PG_HOST",
+        "label": "Host",
+        "type": "text",
+        "required": true,
+        "placeholder": "mydb.abc123.ap-south-1.rds.amazonaws.com",
+        "help": "The database server's address: for Amazon RDS, the endpoint shown on the database's page."
+      },
+      {
+        "key": "PG_PORT",
+        "label": "Port",
+        "type": "text",
+        "required": false,
+        "placeholder": "5432",
+        "help": "The port PostgreSQL listens on. Blank means 5432."
+      },
+      {
+        "key": "PG_DATABASE",
+        "label": "Database",
+        "type": "text",
+        "required": true,
+        "placeholder": "app",
+        "help": "The name of the one database to read. Another database needs its own connection."
+      },
+      {
+        "key": "PG_USER",
+        "label": "User",
+        "type": "text",
+        "required": true,
+        "placeholder": "rytangle_reader",
+        "help": "A user that can only read. If it can write in any way it is refused, and the reasons are shown."
+      },
+      {
+        "key": "PG_PASSWORD",
+        "label": "Password",
+        "type": "password",
+        "required": true,
+        "help": "That user's password. It is kept encrypted on this server."
+      },
+      {
+        "key": "PG_SSLMODE",
+        "label": "Encrypted connection",
+        "type": "select",
+        "required": true,
+        "default": "prefer",
+        "options": [
+          "prefer",
+          "require",
+          "disable"
+        ],
+        "help": "prefer uses encryption when the server offers it; require always does (Amazon RDS can insist on it); disable never does."
+      }
+    ],
+    "guide": {
+      "title": "Make a read-only PostgreSQL user",
+      "summary": "Rytangle reads your database as a separate user that can only read. You create it once with a few lines of SQL, and Rytangle refuses any user that can write.",
+      "time": "About 10 minutes",
+      "needs": [
+        "A PostgreSQL database (Amazon RDS, Aurora, Cloud SQL, Supabase or your own server) and a user that can create users on it.",
+        "The database's host name, port and name.",
+        "A way for this server to reach it: the database's security group or firewall, or a tunnel."
+      ],
+      "access": "Read-only. Rytangle checks the user before every scan and refuses one that can write. It reads the first 100 non-empty values of each column, shows them masked, and never changes data. The password is kept encrypted on your Rytangle server.",
+      "steps": [
+        {
+          "title": "Connect as an administrator",
+          "text": "Open `psql` or any SQL client on the database as a user that can create users. On Amazon RDS that is the master user.",
+          "link": {
+            "label": "PostgreSQL: CREATE ROLE",
+            "url": "https://www.postgresql.org/docs/current/sql-createrole.html"
+          }
+        },
+        {
+          "title": "Create the user",
+          "text": "Run this, with your own long random password in place of the one shown.",
+          "copy": [
+            "CREATE ROLE rytangle_reader LOGIN PASSWORD 'choose-a-long-random-password';"
+          ],
+          "tip": "Do not add the user to any other role: a role that can write would make Rytangle refuse it."
+        },
+        {
+          "title": "Let it connect and read",
+          "text": "Run these, with your database's name in place of `your_database`. Repeat the last two lines for every other schema you want read.",
+          "copy": [
+            "GRANT CONNECT ON DATABASE your_database TO rytangle_reader;",
+            "GRANT USAGE ON SCHEMA public TO rytangle_reader;",
+            "GRANT SELECT ON ALL TABLES IN SCHEMA public TO rytangle_reader;"
+          ],
+          "tip": "Grant SELECT and nothing else: no INSERT, UPDATE, DELETE, CREATE or ownership. Tables the user cannot read are not scanned."
+        },
+        {
+          "title": "Keep it reading new tables",
+          "text": "Run this so tables created later are readable by the user too. Skip it if you would rather grant each new table yourself.",
+          "copy": [
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO rytangle_reader;"
+          ]
+        },
+        {
+          "title": "Let this server reach the database",
+          "text": "Allow this server's address to connect to the database's port, in its security group or firewall, or reach it through a tunnel. On Amazon RDS also check that the database accepts connections from outside its network if this server is not inside it."
+        },
+        {
+          "title": "Fill in the form",
+          "text": "Type the **Host**, **Port**, **Database**, **User** and **Password** into this form. Choose **Always** under **Encrypted connection** if the server insists on it, then click **Test connection** and **Save and turn on**."
+        }
+      ],
+      "trouble": [
+        {
+          "problem": "password authentication failed for user",
+          "fix": "The user name or password is wrong. Check both, and that the user was created with LOGIN."
+        },
+        {
+          "problem": "This login can write, so it is refused",
+          "fix": "The user can change data or create things, so Rytangle will not read with it. Use the read-only user from the steps above, not the application's own user. The reasons are listed in the message."
+        },
+        {
+          "problem": "no pg_hba.conf entry for host",
+          "fix": "The server's access rules do not allow this address, or do not allow an unencrypted connection. Set **Encrypted connection** to Always, or ask the database administrator to allow this server."
+        },
+        {
+          "problem": "Could not reach",
+          "fix": "Nothing answered at that address and port. Check the host, and that the database's security group or firewall lets this server in."
+        },
+        {
+          "problem": "database does not exist",
+          "fix": "Check the spelling of **Database**. A server holds several databases, and this connection reads one."
+        }
+      ],
+      "source": {
+        "label": "PostgreSQL: GRANT",
+        "url": "https://www.postgresql.org/docs/current/sql-grant.html"
+      },
+      "checked": "2026-12-17"
+    }
+  },
+  "router": {
+    "source": "postgres-reader",
+    "source_config": {},
+    "agent": {
+      "name": "postgres-reader",
+      "source": "postgres-reader",
+      "tools": [
+        "pg_check_access",
+        "pg_list_tables",
+        "pg_list_columns",
+        "pg_read_column"
+      ],
+      "description": "Reads a PostgreSQL database with a user that can only read, for the PII scanner. Not for chat questions.",
+      "owns": "You own read-only access to one PostgreSQL database, for the PII scanner only. You change nothing and answer no questions.",
+      "enabled": false
+    },
+    "tool_descriptions": {
+      "pg_check_access": "Whether this database login can only read. Answers JSON: {\"ok\": true} for a login that can only read, or {\"ok\": false, \"reasons\": [...], \"fix_sql\": \"...\"} for one that can write, which nothing here will read with.",
+      "pg_list_tables": "The tables this login can read, one per line: TABLE, schema, table and the estimated rows, tab separated. Never more than 300; a last line says when it was cut.",
+      "pg_list_columns": "The columns of one table (schema.table) this login can read, one per line: COLUMN, name and type, tab separated.",
+      "pg_read_column": "The first non-empty values of one column (at most 100, each cut to 300 characters), and who can read the column. Answers JSON: {\"values\": [...], \"readers\": [...]}. Never a whole table."
+    }
+  }
+}

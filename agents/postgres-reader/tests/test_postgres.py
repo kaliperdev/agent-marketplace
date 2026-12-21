@@ -238,3 +238,44 @@ def test_the_check_refuses_values_that_cannot_work():
 def test_missing_settings_say_which_are_missing_and_no_tools_are_built():
     built, problem = server.build_tools({"PG_HOST": "db"})
     assert built == [] and "PG_DATABASE" in problem and "PG_USER" in problem
+
+
+# ── the sample takes the newest rows too, so a scan that repeats sees a new leak (scheduled scans) ──
+def test_read_column_takes_newest_and_oldest(demo_db):
+    with psycopg.connect(admin_url(DB), autocommit=True) as root:
+        root.execute("drop table if exists recent; create table recent (id serial primary key, contact text); "
+                     "insert into recent (contact) select case when g > 290 then '98765432' || lpad(g::text, 2, '0') "
+                     "else 'no number here' end from generate_series(1, 300) g; grant select on recent to pgr_reader")
+    with pg.connect(pg.settings(env())) as conn:
+        values, sample = pg.read_sample(conn, "public", "recent", "contact")
+    assert sample == "newest and oldest" and len(values) == pg.SAMPLE_ROWS
+    assert sum(1 for v in values if v.startswith("98765432")) == 10      # the newest ten rows hold the numbers
+    assert values[0] == "no number here"                                  # oldest first, newest last
+
+
+def test_read_column_without_pk_says_oldest_only(demo_db):
+    with pg.connect(pg.settings(env())) as conn:
+        values, sample = pg.read_sample(conn, "public", "orders", "mobile")
+    assert sample == "oldest rows only" and values == ["9876543210"]
+
+
+def test_a_key_the_reader_cannot_see_falls_back_to_oldest(demo_db):
+    with psycopg.connect(admin_url(DB), autocommit=True) as root:
+        root.execute("drop table if exists keyhidden; create table keyhidden (id int primary key, phone text); "
+                     "insert into keyhidden values (1, '9876543210'); grant select (phone) on keyhidden to pgr_reader")
+    with pg.connect(pg.settings(env())) as conn:
+        assert pg.read_sample(conn, "public", "keyhidden", "phone") == (["9876543210"], "oldest rows only")
+
+
+def test_identifiers_are_quoted(demo_db):
+    with psycopg.connect(admin_url(DB), autocommit=True) as root:
+        root.execute('drop table if exists "Odd Name"; create table "Odd Name" ("Key Col" int primary key, "Phone No" text); '
+                     "insert into \"Odd Name\" values (1, '9876543210'), (2, '9876543211'); "
+                     'grant select on "Odd Name" to pgr_reader')
+    with pg.connect(pg.settings(env())) as conn:
+        assert pg.read_sample(conn, "public", "Odd Name", "Phone No") == (["9876543210", "9876543211"], "newest and oldest")
+
+
+def test_read_column_tool_says_which_sample(demo_db):
+    said = json.loads(make()["pg_read_column"].invoke({"table": "public.customers", "column": "phone"}))
+    assert said["sample"] == "newest and oldest"

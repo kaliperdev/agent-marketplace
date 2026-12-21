@@ -1,6 +1,6 @@
 [project]
 name = "postgres-reader-agent"
-version = "1.0.0"
+version = "1.1.0"
 description = "PostgreSQL, read only, as an agent service: it refuses a login that can write, and reads a column's first values for the PII scanner (POST /mcp, POST /check, GET /health)."
 requires-python = ">=3.11"
 dependencies = ["langchain-core>=1.0", "psycopg[binary]>=3.2", "agent-kit"]

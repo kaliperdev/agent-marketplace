@@ -142,14 +142,51 @@ def list_columns(conn: psycopg.Connection, schema: str, table: str) -> list[tupl
     return columns
 
 
-def read_column(conn: psycopg.Connection, schema: str, table: str, column: str) -> list[str]:
-    """The first non-empty values of one column, each cut to CELL_CHARS."""
+def primary_key(conn: psycopg.Connection, schema: str, table: str) -> str | None:
+    """The table's primary key when it is one column this login can read; None otherwise."""
+    rows = _all(conn, "select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid "
+                      "and a.attnum = any(i.indkey) where i.indisprimary "
+                      "and i.indrelid = format('%%I.%%I', %s::text, %s::text)::regclass", schema, table)
+    if len(rows) != 1:
+        return None
+    key = rows[0][0]
+    readable = _all(conn, "select has_column_privilege(format('%%I.%%I', %s::text, %s::text)::regclass, %s::text, "
+                          "'SELECT')", schema, table, key)[0][0]
+    return key if readable else None
+
+
+def read_sample(conn: psycopg.Connection, schema: str, table: str, column: str) -> tuple[list[str], str]:
+    """Up to SAMPLE_ROWS non-empty values of one column, each cut to CELL_CHARS, and which rows they are.
+
+    With a one-column primary key the reader can see: half the newest rows by that key (read backwards on its index,
+    so cheap) and the rest from the oldest, in key order, "newest and oldest". A scan that repeats exists to catch a
+    new leak, and the oldest rows alone would never show one in a big table. Without such a key: the first rows the
+    table gives, "oldest rows only", as before."""
     if column not in [name for name, _ in list_columns(conn, schema, table)]:
         raise ValueError(f"There is no readable column {column} in {schema}.{table}.")
-    rows = conn.execute(sql.SQL("select left({c}::text, {n}) from {t} where {c} is not null limit {m}").format(
-        c=sql.Identifier(column), n=sql.Literal(CELL_CHARS), t=sql.Identifier(schema, table),
-        m=sql.Literal(SAMPLE_ROWS))).fetchall()
-    return [row[0] for row in rows if row[0] != ""]
+    key = primary_key(conn, schema, table)
+    if key is None:
+        rows = conn.execute(sql.SQL("select left({c}::text, {n}) from {t} where {c} is not null limit {m}").format(
+            c=sql.Identifier(column), n=sql.Literal(CELL_CHARS), t=sql.Identifier(schema, table),
+            m=sql.Literal(SAMPLE_ROWS))).fetchall()
+        return [row[0] for row in rows if row[0] != ""], "oldest rows only"
+    pick = sql.SQL("select {k}, left({c}::text, {n}) from {t} where {c} is not null and {c}::text <> '' "
+                   "order by {k} {way} limit {m}")
+    parts = dict(k=sql.Identifier(key), c=sql.Identifier(column), n=sql.Literal(CELL_CHARS),
+                 t=sql.Identifier(schema, table))
+    newest = conn.execute(pick.format(**parts, way=sql.SQL("desc"), m=sql.Literal(SAMPLE_ROWS // 2))).fetchall()
+    oldest = conn.execute(pick.format(**parts, way=sql.SQL("asc"), m=sql.Literal(SAMPLE_ROWS))).fetchall()
+    rows = dict(newest)
+    for k, value in oldest:
+        if len(rows) >= SAMPLE_ROWS:
+            break
+        rows.setdefault(k, value)
+    return [rows[k] for k in sorted(rows)], "newest and oldest"
+
+
+def read_column(conn: psycopg.Connection, schema: str, table: str, column: str) -> list[str]:
+    """The sampled non-empty values of one column (read_sample), each cut to CELL_CHARS."""
+    return read_sample(conn, schema, table, column)[0]
 
 
 def readers(conn: psycopg.Connection, schema: str, table: str, column: str) -> list[str]:

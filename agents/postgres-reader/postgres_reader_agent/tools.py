@@ -60,11 +60,12 @@ def make_tools(cfg: dict) -> list[BaseTool]:
 
     @tool
     def pg_read_column(table: str, column: str) -> str:
-        """The first non-empty values of one column (at most 100, each cut to 300 characters), and who can read the
-        column. Answers JSON: {"values": [...], "readers": [...]}. Never a whole table."""
+        """Up to 100 non-empty values of one column (the newest and the oldest rows when the table has a one-column
+        primary key; else the first rows), each cut to 300 characters, and who can read the column. Answers JSON:
+        {"values": [...], "readers": [...], "sample": "newest and oldest" | "oldest rows only"}. Never a whole table."""
         schema, name = _name(table)
         with reading() as conn:
-            return json.dumps({"values": pg.read_column(conn, schema, name, column),
-                               "readers": pg.readers(conn, schema, name, column)})
+            values, sample = pg.read_sample(conn, schema, name, column)
+            return json.dumps({"values": values, "readers": pg.readers(conn, schema, name, column), "sample": sample})
 
     return [pg_check_access, pg_list_tables, pg_list_columns, pg_read_column]

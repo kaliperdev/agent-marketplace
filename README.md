@@ -56,6 +56,7 @@ How to write one, and every entry key the platform reads: [docs/adding-an-agent.
 |---|---|---|
 | `agents/kit` | — | shared: serves an agent's LangChain tools over MCP (`POST /mcp`, `GET /health`) and its login check (`POST /check`, `agent_kit/login.py`), plus the rows/cache/settings helpers |
 | `agents/jira`, `github`, `slack`, `cliq`, `workdrive`, `gdocs` | `mcp` | the router's own tool code, copied (only helper imports differ; Cliq's read limit is per minute) |
+| `agents/postgres-reader` | `mcp` | a PostgreSQL database read with a login that can only read, for the PII scanner (refuses a login that can write; not offered to chat) |
 | `agents/textql` | `remote` | TextQL's Ana behind `POST /ask`, and its own `POST /check` |
 
 Each folder holds its catalog entry (`catalog-<version>.json`), so the package
